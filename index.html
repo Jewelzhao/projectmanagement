@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>律师工作项目管理系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>律师工作项目管理系统</h1>
+        
+        <!-- 添加新项目按钮 -->
+        <div style="text-align: center; margin-bottom: 20px;">
+            <button id="addProjectBtn" class="action-btn view-btn" style="padding: 12px 30px; font-size: 16px;">添加新项目</button>
+        </div>
+        
+        <!-- 添加新项目模态框 -->
+        <div id="addProjectModal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h3>添加新项目</h3>
+                <form id="projectForm">
+                    <!-- 项目类型 -->
+                    <div class="form-group">
+                        <label for="projectType">项目类型</label>
+                        <div class="project-type-selector">
+                            <label><input type="radio" name="projectType" value="litigation" checked> 诉讼</label>
+                            <label><input type="radio" name="projectType" value="special"> 专项</label>
+                        </div>
+                    </div>
+                    
+                    <!-- 案由/自由填写 -->
+                    <div class="form-group">
+                        <label for="projectSubtype">
+                            <span id="subtypeLabel">案由</span>
+                        </label>
+                        <input type="text" id="projectSubtype" name="projectSubtype" required>
+                    </div>
+                    
+                    <!-- 客户名称 -->
+                    <div class="form-group">
+                        <label for="clientName">客户名称</label>
+                        <input type="text" id="clientName" name="clientName" required>
+                    </div>
+                    
+                    <!-- 签约时间 -->
+                    <div class="form-group">
+                        <label for="signDate">签约时间</label>
+                        <input type="date" id="signDate" name="signDate" required>
+                    </div>
+                    
+                    <!-- 到期时间 -->
+                    <div class="form-group" id="deadlineGroup">
+                        <label for="deadline">到期时间</label>
+                        <input type="date" id="deadline" name="deadline">
+                    </div>
+                    
+                    <!-- 服务人员 -->
+                    <div class="form-group">
+                        <label for="servicePerson">服务人员</label>
+                        <input type="text" id="servicePerson" name="servicePerson" required>
+                    </div>
+                    
+                    <!-- 签约金额 -->
+                    <div class="form-group">
+                        <label for="contractAmount">签约金额</label>
+                        <input type="number" id="contractAmount" name="contractAmount" step="0.01" min="0" max="1000000" required>
+                    </div>
+                    
+                    <!-- 项目收入 -->
+                    <div class="form-group">
+                        <label for="projectIncome">项目收入</label>
+                        <input type="number" id="projectIncome" name="projectIncome" step="0.01" min="0" max="1000000" placeholder="实际收入金额">
+                    </div>
+                    
+                    <!-- 提交按钮 -->
+                    <div class="form-group">
+                        <button type="submit">添加项目</button>
+                        <button type="reset">重置表单</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- 项目列表 -->
+        <div class="list-section">
+            <h2>项目列表</h2>
+            <div class="search-bar">
+                <input type="text" id="searchInput" placeholder="搜索项目...">
+                <button id="searchBtn">搜索</button>
+                <button id="clearSearch">清除</button>
+            </div>
+            <div class="filter-bar">
+                <label for="typeFilter">类型筛选：</label>
+                <select id="typeFilter">
+                    <option value="all">全部</option>
+                    <option value="litigation">诉讼</option>
+                    <option value="special">专项</option>
+                </select>
+            </div>
+            <table id="projectTable">
+                <thead>
+                    <tr>
+                        <th>项目类型</th>
+                    <th>客户名称</th>
+                    <th>签约时间</th>
+                    <th>到期时间</th>
+                    <th>服务人员</th>
+                    <th>签约金额</th>
+                    <th>项目收入</th>
+                    <th>项目状态</th>
+                    <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="projectTableBody">
+                    <!-- 项目数据将通过JavaScript动态添加 -->
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- 收入统计板块 -->
+        <div class="stats-section">
+            <h2>收入统计</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>总收入</h3>
+                    <div class="stat-value" id="totalIncome">¥0.00</div>
+                </div>
+                <div class="stat-card">
+                    <h3>已收项目数</h3>
+                    <div class="stat-value" id="incomeProjectCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <h3>总收入占签约金额比例</h3>
+                    <div class="stat-value" id="incomeRatio">0%</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 项目详情模态框 -->
+        <div id="projectModal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h3>项目详情</h3>
+                <div id="modalDetails">
+                    <!-- 项目详情将通过JavaScript动态添加 -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- 立案行政事务检索模态框 -->
+        <div id="adminTasksModal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h3>立案行政事务检索</h3>
+                <div id="adminTasksContent">
+                    <input type="hidden" id="adminTasksProjectId">
+                    <div class="admin-task">
+                        <div class="task-info">
+                            <h4>1. 利冲检索</h4>
+                            <p>检查与现有客户的利益冲突</p>
+                        </div>
+                        <div class="task-actions">
+                            <label class="task-checkbox">
+                                <input type="checkbox" class="admin-task-checkbox" data-task="conflictCheck">
+                                <span>完成</span>
+                            </label>
+                            <div class="task-time" data-task="conflictCheck">
+                                <span class="time-label">完成时间：</span>
+                                <span class="time-value"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="admin-task">
+                        <div class="task-info">
+                            <h4>2. 合同发送客户</h4>
+                            <p>将合同发送给客户确认</p>
+                        </div>
+                        <div class="task-actions">
+                            <label class="task-checkbox">
+                                <input type="checkbox" class="admin-task-checkbox" data-task="contractSend">
+                                <span>完成</span>
+                            </label>
+                            <div class="task-time" data-task="contractSend">
+                                <span class="time-label">完成时间：</span>
+                                <span class="time-value"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="admin-task">
+                        <div class="task-info">
+                            <h4>3. 合同签署完成</h4>
+                            <p>客户已签署合同</p>
+                        </div>
+                        <div class="task-actions">
+                            <label class="task-checkbox">
+                                <input type="checkbox" class="admin-task-checkbox" data-task="contractSigned">
+                                <span>完成</span>
+                            </label>
+                            <div class="task-time" data-task="contractSigned">
+                                <span class="time-label">完成时间：</span>
+                                <span class="time-value"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="admin-task">
+                        <div class="task-info">
+                            <h4>4. 付款</h4>
+                            <p>客户已付款</p>
+                        </div>
+                        <div class="task-actions">
+                            <label class="task-checkbox">
+                                <input type="checkbox" class="admin-task-checkbox" data-task="payment">
+                                <span>完成</span>
+                            </label>
+                            <div class="task-time" data-task="payment">
+                                <span class="time-label">完成时间：</span>
+                                <span class="time-value"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="admin-task">
+                        <div class="task-info">
+                            <h4>5. 开票</h4>
+                            <p>已开具发票</p>
+                        </div>
+                        <div class="task-actions">
+                            <label class="task-checkbox">
+                                <input type="checkbox" class="admin-task-checkbox" data-task="invoice">
+                                <span>完成</span>
+                            </label>
+                            <div class="task-time" data-task="invoice">
+                                <span class="time-label">完成时间：</span>
+                                <span class="time-value"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 保存按钮 -->
+                    <div class="form-group" style="margin-top: 20px; text-align: center;">
+                        <button id="saveAdminTasksBtn" class="action-btn view-btn">保存</button>
+                        <button id="closeAdminTasksBtn" class="action-btn edit-btn">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 编辑项目模态框 -->
+        <div id="editModal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h3>编辑项目</h3>
+                <form id="editForm">
+                    <input type="hidden" id="editProjectId" name="editProjectId">
+                    
+                    <!-- 项目类型 -->
+                    <div class="form-group">
+                        <label for="editProjectType">项目类型</label>
+                        <div class="project-type-selector">
+                            <label><input type="radio" name="editProjectType" value="litigation"> 诉讼</label>
+                            <label><input type="radio" name="editProjectType" value="special"> 专项</label>
+                        </div>
+                    </div>
+                    
+                    <!-- 案由/自由填写 -->
+                    <div class="form-group">
+                        <label for="editProjectSubtype">
+                            <span id="editSubtypeLabel">案由</span>
+                        </label>
+                        <input type="text" id="editProjectSubtype" name="editProjectSubtype" required>
+                    </div>
+                    
+                    <!-- 客户名称 -->
+                    <div class="form-group">
+                        <label for="editClientName">客户名称</label>
+                        <input type="text" id="editClientName" name="editClientName" required>
+                    </div>
+                    
+                    <!-- 签约时间 -->
+                    <div class="form-group">
+                        <label for="editSignDate">签约时间</label>
+                        <input type="date" id="editSignDate" name="editSignDate" required>
+                    </div>
+                    
+                    <!-- 到期时间 -->
+                    <div class="form-group" id="editDeadlineGroup">
+                        <label for="editDeadline">到期时间</label>
+                        <input type="date" id="editDeadline" name="editDeadline">
+                    </div>
+                    
+                    <!-- 服务人员 -->
+                    <div class="form-group">
+                        <label for="editServicePerson">服务人员</label>
+                        <input type="text" id="editServicePerson" name="editServicePerson" required>
+                    </div>
+                    
+                    <!-- 签约金额 -->
+                    <div class="form-group">
+                        <label for="editContractAmount">签约金额</label>
+                        <input type="number" id="editContractAmount" name="editContractAmount" step="0.01" min="0" max="1000000" required>
+                    </div>
+                    
+                    <!-- 项目收入 -->
+                    <div class="form-group">
+                        <label for="editProjectIncome">项目收入</label>
+                        <input type="number" id="editProjectIncome" name="editProjectIncome" step="0.01" min="0" max="1000000" placeholder="实际收入金额">
+                    </div>
+                    
+                    <!-- 服务跟进情况 -->
+                    <div class="form-group">
+                        <label for="editFollowUp">服务跟进情况</label>
+                        <textarea id="editFollowUp" name="editFollowUp" rows="3"></textarea>
+                    </div>
+                    
+                    <!-- 项目总结 -->
+                    <div class="form-group">
+                        <label for="editSummary">项目总结</label>
+                        <textarea id="editSummary" name="editSummary" rows="3"></textarea>
+                    </div>
+                    
+                    <!-- 编辑历史 -->
+                    <div class="form-group">
+                        <label>编辑历史</label>
+                        <div id="editHistory" class="edit-history">
+                            <!-- 编辑历史将通过JavaScript动态添加 -->
+                        </div>
+                    </div>
+                    
+                    <!-- 提交按钮 -->
+                    <div class="form-group">
+                        <button type="submit">保存修改</button>
+                        <button type="button" id="closeEditModal">取消</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
