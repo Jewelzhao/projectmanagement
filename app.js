@@ -286,7 +286,6 @@ function renderFeatured() {
       <div class="tc-score">${'★'.repeat(s.rating || 5)}</div>
       <div class="tc-name">${esc(s.displayName || s.name)}</div>
       <div class="tc-desc">${esc(s.summary)}</div>
-      <div class="tc-date">收录 ${esc(s.createdAt || '—')}</div>
     </div>`).join('');
   $$('#top-grid .top-card').forEach(c => c.addEventListener('click', () => goDetail(c.dataset.id)));
 }
@@ -321,7 +320,6 @@ function renderList() {
         <div class="row-meta">
           <span class="badge-st ${licenseClass(s.license)}">${esc(s.license || '未声明')}</span>
           <span class="impact">${esc(s.category || '未分类')}</span>
-          <span class="collected">收录 ${esc(s.createdAt || '—')}</span>
           ${(s.tags || []).slice(0, 4).map(t => `<span class="hash">#${esc(t)}</span>`).join('')}
         </div>
       </div>
@@ -433,7 +431,6 @@ function goDetail(id) {
         <dt>目录名</dt><dd>${esc(s.folder || s.id)}</dd>
         <dt>版本</dt><dd>${esc(s.version || '—')}</dd>
         <dt>来源</dt><dd>${esc(s.source || '—')}</dd>
-        <dt>收录日期</dt><dd>${esc(s.createdAt || '—')}</dd>
         <dt>更新日期</dt><dd>${esc(s.updatedAt || '—')}</dd>
       </dl>`)}
     </div>`;
