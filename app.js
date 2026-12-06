@@ -56,21 +56,25 @@ function requireAdmin(action) {
 
 /* ---------- data layer: server API with localStorage fallback ---------- */
 const STORAGE_KEY = 'skillhub-data';
+let memoryData = null; // 内存后备：file:// 或隐私模式下 localStorage 不可用时仍可检索
 let MODE = 'server'; // 'server' | 'standalone'
 
 function lsRead() {
+  if (memoryData && Array.isArray(memoryData.skills)) return memoryData;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { const d = JSON.parse(raw); if (Array.isArray(d.skills)) return d; }
-  } catch (_) { /* corrupt storage -> reseed */ }
+    if (raw) { const d = JSON.parse(raw); if (Array.isArray(d.skills)) { memoryData = d; return d; } }
+  } catch (_) { /* storage unavailable or corrupt -> seed */ }
   const d = JSON.parse(JSON.stringify(typeof SEED_DATA !== 'undefined' ? SEED_DATA : { meta: {}, skills: [] }));
+  memoryData = d;
   lsWrite(d);
   return d;
 }
 function lsWrite(d) {
   d.meta = d.meta || {};
   d.meta.updatedAt = new Date().toISOString().slice(0, 10);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+  memoryData = d;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch (_) { /* storage unavailable */ }
 }
 function localId() { return 'sk-' + Math.random().toString(16).slice(2, 10); }
 function localApi(path, options) {
@@ -222,19 +226,35 @@ function renderStats() {
 }
 
 /* ---------- filtering ---------- */
+function searchableText(s) {
+  const inst = s.install && typeof s.install === 'object' ? s.install : {};
+  const methods = Array.isArray(inst.methods) ? inst.methods : [];
+  const parts = [
+    s.id, s.name, s.displayName, s.folder, s.summary, s.category, s.author, s.license,
+    s.source, s.licenseNote, s.contentPreview,
+    Array.isArray(s.tags) ? s.tags.join(' ') : '',
+    Array.isArray(s.scenarios) ? s.scenarios.join(' ') : '',
+    Array.isArray(s.pros) ? s.pros.join(' ') : '',
+    Array.isArray(s.cons) ? s.cons.join(' ') : '',
+    inst.platform, inst.coord, inst.url, inst.command,
+    methods.map(m => (m && (m.title || '')) + ' ' + (m && (m.code || ''))).join(' '),
+    Array.isArray(s.examples) ? s.examples.map(e => [e.title, e.prompt, e.note].filter(Boolean).join(' ')).join(' ') : '',
+    Array.isArray(s.github) ? s.github.join(' ') : '',
+    Array.isArray(s.links) ? s.links.map(l => [l.label, l.url].filter(Boolean).join(' ')).join(' ') : ''
+  ];
+  return parts.filter(Boolean).join(' ').toLowerCase();
+}
+
 function filtered() {
-  const q = state.q.trim().toLowerCase();
+  const terms = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   let list = state.skills.filter(s => {
     if (state.filter) {
       if (state.dim === 'category' && s.category !== state.filter) return false;
       if (state.dim === 'tag' && !(s.tags || []).includes(state.filter)) return false;
     }
-    if (!q) return true;
-    const hay = [s.name, s.displayName, s.summary, s.category, s.author, s.license,
-      (s.tags || []).join(' '), (s.scenarios || []).join(' '),
-      (s.install && (s.install.platform + ' ' + s.install.coord + ' ' + s.install.command)) || '',
-      (s.examples || []).map(e => (e.title || '') + (e.prompt || '')).join(' ')].join(' ').toLowerCase();
-    return hay.includes(q);
+    if (!terms.length) return true;
+    const hay = searchableText(s);
+    return terms.every(t => hay.includes(t));
   });
   if (state.sort === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   else if (state.sort === 'name') list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -629,12 +649,25 @@ function confirmDelete(id) {
 
 /* ---------- wiring ---------- */
 function bindControls() {
-  let qTimer;
-  $('#q').addEventListener('input', e => {
-    clearTimeout(qTimer);
-    qTimer = setTimeout(() => { state.q = e.target.value; state.page = 1; renderList(); }, 160);
+  const qEl = $('#q');
+  const clearEl = $('#clear-q');
+
+  const apply = () => {
+    state.q = (qEl ? qEl.value : '').trim();
+    state.page = 1;
+    renderList();
+  };
+
+  if (qEl) {
+    // 即时检索：不依赖定时器，兼容 file:// 预览与静态托管
+    ['input', 'keyup', 'change', 'search'].forEach(evt => qEl.addEventListener(evt, apply));
+    qEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
+  }
+  if (clearEl) clearEl.addEventListener('click', () => {
+    if (qEl) { qEl.value = ''; qEl.focus(); }
+    apply();
   });
-  $('#clear-q').addEventListener('click', () => { $('#q').value = ''; state.q = ''; state.page = 1; renderList(); });
+
   $$('#sortrow .sort-opt').forEach(b => b.addEventListener('click', () => {
     $$('#sortrow .sort-opt').forEach(x => x.classList.remove('on'));
     b.classList.add('on'); state.sort = b.dataset.sort; state.page = 1; renderList();
@@ -644,9 +677,11 @@ function bindControls() {
     b.classList.add('on'); state.dim = b.dataset.dim; state.filter = ''; state.page = 1;
     renderPills(); renderList();
   }));
-  $('#reset-all').addEventListener('click', () => {
+  const reset = $('#reset-all');
+  if (reset) reset.addEventListener('click', () => {
     state.q = ''; state.filter = ''; state.page = 1;
-    $('#q').value = ''; renderPills(); renderList();
+    if (qEl) qEl.value = '';
+    renderPills(); renderList();
   });
 }
 
